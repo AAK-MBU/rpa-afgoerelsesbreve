@@ -9,7 +9,13 @@ import re
 # import requests
 
 
-from helpers import go_journalisering, helper_functions, block_handlers
+from helpers import (
+    block_handlers,
+    config,
+    go_journalisering,
+    helper_functions,
+    sharepoint_journalisering,
+)
 # 🔥 TEMPORARY - remove together with helpers/mock_skabelonmotor.py when the API is live
 from helpers import mock_skabelonmotor
 
@@ -624,29 +630,43 @@ def process_item(item_data: dict, item_reference: str):
         #
         # file_bytes = response.content
 
-        # Journalisér brevet på barnets sag i GO.
+        # Journalisér brevet — i GO, eller i SharePoint i overgangsperioden.
         #
-        # Afløser en upload til et SharePoint-bibliotek: brevet hører til på
-        # sagen, ikke i en mappe ved siden af den, og på sagen er det synligt
-        # for alle der arbejder med barnet.
+        # GO udskiftes med SBSYS, og mens det står på, er der ingen sag at
+        # lægge brevet på. JOURNALISER_TIL_SHAREPOINT i helpers/config.py
+        # afgør hvilken vej der tages, og står samme sted beskrevet med
+        # hvordan omlægningen rulles tilbage igen.
         #
-        # Dokumentet FINALISERES IKKE. GO låser et færdiggjort dokument, og et
-        # afgørelsesbrev skal kunne rettes bagefter — se
-        # helpers/go_journalisering.py, hvor der slet ikke findes kode til at
-        # finalisere.
-        sags_nummer = str(item_data.get("sags_nummer") or "").strip()
-
-        if not sags_nummer:
-            raise ValueError(
-                "Brevet kan ikke journaliseres: bevillingen har intet "
-                "sags_nummer (esdh_noegle), så der er ingen sag i GO at lægge "
-                "det på."
+        # Dokumentet FINALISERES IKKE i nogen af tilfældene. GO låser et
+        # færdiggjort dokument, og et afgørelsesbrev skal kunne rettes
+        # bagefter — se helpers/go_journalisering.py, hvor der slet ikke
+        # findes kode til at finalisere.
+        if config.JOURNALISER_TIL_SHAREPOINT:
+            # sags_nummer kræves IKKE her, og det er hele pointen: i perioden
+            # oprettes der ingen GO-sag, så nye bevillinger har ingen
+            # esdh_noegle. Krævede vi den stadig, ville brevet på netop de
+            # sager fejle — altså dem, perioden handler om. Mappen findes på
+            # barnets CPR i stedet.
+            sharepoint_journalisering.journaliser_brev(
+                cpr=item_data.get("barnets_cpr"),
+                file_name=file_name,
+                file_bytes=file_bytes,
             )
 
-        go_journalisering.journaliser_brev(
-            case_id=sags_nummer,
-            file_name=file_name,
-            file_bytes=file_bytes,
-            document_title=letter_title,
-            document_date=file_name_date,
-        )
+        else:
+            sags_nummer = str(item_data.get("sags_nummer") or "").strip()
+
+            if not sags_nummer:
+                raise ValueError(
+                    "Brevet kan ikke journaliseres: bevillingen har intet "
+                    "sags_nummer (esdh_noegle), så der er ingen sag i GO at "
+                    "lægge det på."
+                )
+
+            go_journalisering.journaliser_brev(
+                case_id=sags_nummer,
+                file_name=file_name,
+                file_bytes=file_bytes,
+                document_title=letter_title,
+                document_date=file_name_date,
+            )
