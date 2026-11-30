@@ -442,7 +442,7 @@ getorganized = [
 
 [[package]]
 name = "mbu-msoffice-integration"
-version = "1.1.0"
+version = "1.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -452,9 +452,9 @@ dependencies = [
     { name = "pyodbc" },
     { name = "python-dateutil" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b0/86/c50602e97a962f829ed63760878cde60e354934d1a69582283a2ae157461/mbu_msoffice_integration-1.1.0.tar.gz", hash = "sha256:1fa6ea687e4bc23e920af3b7fd8f8480b11af1bd2823a0a30754f5c42dde1913", size = 9623, upload-time = "2026-04-30T13:05:09.493Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8d/a6/7d34da48edee4e003e9d79ca95a9a9a063f790c90aad2173bd7ac9fd75c5/mbu_msoffice_integration-1.2.0.tar.gz", hash = "sha256:6a1a276330139cee16918f9eece65859059e84448430d0f3db4ace91da1947d7", size = 10841, upload-time = "2026-11-25T13:45:49.575Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3f/6a/9b71bef3d0c61ae5b27a4820619b5b088f2e6e1fba25a8ca38a875aee863/mbu_msoffice_integration-1.1.0-py3-none-any.whl", hash = "sha256:85f3a1eeb1d854d0b24124b6f202c48a501e72a7c328de63c1853cac44a1a5c7", size = 10158, upload-time = "2026-04-30T13:05:08.3Z" },
+    { url = "https://files.pythonhosted.org/packages/59/6c/ce760d35e8bad9a2e71d655546eab5627622386ca13ddb700a9a38cb17a6/mbu_msoffice_integration-1.2.0-py3-none-any.whl", hash = "sha256:d784f62ea998e1d0d67a7ef8eea5a93b149bab3920ed9ba7f1cb42031e308d81", size = 11215, upload-time = "2026-11-25T13:45:48.312Z" },
 ]
 
 [[package]]
@@ -832,7 +832,7 @@ wheels = [
 
 [[package]]
 name = "rpa-afgoerelsesbreve"
-version = "2.3.0"
+version = "2.4.0"
 source = { virtual = "." }
 dependencies = [
     { name = "automation-server-client" },
