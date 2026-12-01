@@ -10,16 +10,29 @@ helpers/config.py.
 
 Strukturen er med vilje så enkel, som den kan være:
 
-    Delte dokumenter/Periode fra GO til SBSYS/<cpr>/<brevets filnavn>
+    Delte dokumenter/Periode fra GO til SBSYS/<navn> <cpr>/<brevets filnavn>
 
-Én mappe pr. barn, navngivet med CPR uden bindestreg, og alle dokumenter
-smidt direkte i den. Ingen undermapper, ingen metadata, ingen sagsnummer —
-der ER ingen sag i den periode, og en struktur, der skal pilles fra hinanden
-igen i januar, er ikke værd at bygge.
+Én mappe pr. barn, og alle dokumenter smidt direkte i den. Ingen undermapper,
+ingen metadata, intet sagsnummer — der ER ingen sag i perioden, og en
+struktur, der skal pilles fra hinanden igen i januar, er ikke værd at bygge.
 
-De samme mapper bruges af rpa-befordring-kontrol, som lægger ansøgningernes
-bilag der. Derfor ligger mappenavnet i config og ikke her, og derfor skal CPR
-staves på samme måde begge steder: ti cifre, ingen bindestreg.
+MAPPENAVNET ER EN AFTALE MELLEM TRE STEDER, og den eneste grund til at de
+rammer den samme mappe:
+
+    rpa-afgoerelsesbreve             dette modul
+    rpa-befordring-kontrol           ansøgningernes bilag
+    befordringssystemet (frontend)   linket sagsbehandleren klikker på
+
+Alle tre bygger strengen "<adresseringsnavn> <ddmmåå-xxxx>" ud fra DE SAMME
+to felter: Elev.adresseringsnavn og barnets CPR. Her kommer navnet med i
+brevets data som barnets_fulde_navn, hvilket view_Letter_BevillingData
+definerer som netop e.adresseringsnavn. Ændres formen ét sted, skal den
+ændres alle tre, ellers havner brevene et andet sted end bilagene — og linket
+peger på en mappe, der ikke findes.
+
+Navnet frem for bare CPR, fordi Befordring selv opretter mapper i hånden og
+har brug for at kunne se, hvis mappe er hvis. CPR'et står stadig i navnet, så
+en mappe altid kan føres entydigt tilbage til ét barn.
 
 VIGTIGT OM FEJLHÅNDTERING:
 Sharepoint-klassen fanger som udgangspunkt alle undtagelser, printer dem og
@@ -39,36 +52,55 @@ from helpers import config
 logger = logging.getLogger(__name__)
 
 
-def _mappe_for_cpr(cpr: str) -> str:
+# Tegn SharePoint ikke tillader i et mappenavn. Et dansk navn rammer dem ikke,
+# men adresseringsnavn er fri tekst fra LOIS og skal ikke kunne vælte en
+# journalisering. Samme liste som filnavnene renses med i
+# rpa-befordring-kontrol og i frontendens sharepointMappe.ts.
+_ULOVLIGE_TEGN = re.compile(r'[~"#%&*:<>?\\{|}]')
+
+
+def _mappe_for_barn(navn: str, cpr: str) -> str:
     """Stien til barnets mappe, relativt til dokumentbiblioteket.
 
-    CPR skrives som ti cifre uden bindestrег — det er den form, der står i
-    Befordringssystemets cpr_elev og i applikationens egne URL'er, og den som
-    rpa-befordring-kontrol lægger ansøgningernes bilag under. Breve og bilag
-    for det samme barn skal ende i den SAMME mappe, og det gør de kun, hvis
-    navnet staves ens begge steder.
+    Formen er "<adresseringsnavn> <ddmmåå-xxxx>" — se modulets docstring for
+    hvorfor tre steder skal bygge den ens.
+
+    Mellemrum i navnet slås sammen til ét, og tegn SharePoint ikke tillader
+    erstattes med en bindestreg. Begge dele gøres NØJAGTIGT det samme sted i
+    de to andre kodebaser; gør de ikke det, peger linket på en anden mappe end
+    den, robotten lagde brevet i.
 
     Brevets data har allerede været igennem format_cpr og bærer en bindestreg
-    på det her tidspunkt, så cifrene plukkes ud frem for at blive antaget.
+    på det her tidspunkt, men den sættes alligevel selv, så formen ikke
+    afhænger af hvad der kom ind.
 
     Raises:
-        ValueError: Hvis der ikke er ti cifre at lave en mappe af. Et tomt
-            eller forvansket CPR ville ellers give en mappe, ingen kan finde
-            igen — og brevet ville se ud, som om det var journaliseret.
+        ValueError: Hvis CPR ikke har ti cifre, eller navnet er tomt. Begge
+            dele ville give en mappe, ingen kan finde igen — og brevet ville
+            se ud, som om det var journaliseret.
     """
 
     cifre = re.sub(r"\D", "", str(cpr or ""))
 
     if len(cifre) != 10:
         raise ValueError(
-            f"Kan ikke danne en SharePoint-mappe af CPR {cpr!r}: "
-            f"fandt {len(cifre)} cifre, forventede 10."
+            f"Kan ikke danne en SharePoint-mappe: fandt {len(cifre)} cifre i "
+            "CPR, forventede 10."
         )
 
-    return f"{config.PERIODE_FOLDER}/{cifre}"
+    rent_navn = _ULOVLIGE_TEGN.sub("-", " ".join(str(navn or "").split()))
+
+    if not rent_navn:
+        raise ValueError(
+            "Kan ikke danne en SharePoint-mappe: barnet har intet navn "
+            "(barnets_fulde_navn er tomt)."
+        )
+
+    return f"{config.PERIODE_FOLDER}/{rent_navn} {cifre[:6]}-{cifre[6:]}"
 
 
 def journaliser_brev(
+    navn: str,
     cpr: str,
     file_name: str,
     file_bytes: bytes,
@@ -76,6 +108,10 @@ def journaliser_brev(
     """Læg brevet i barnets mappe i SharePoint. Returnerer stien til mappen.
 
     Args:
+        navn:
+            Barnets adresseringsnavn, som det står i Befordringssystemet.
+            Kommer med i brevets data som barnets_fulde_navn.
+
         cpr:
             Barnets CPR. Med eller uden bindestreg — cifrene plukkes ud.
 
@@ -97,7 +133,7 @@ def journaliser_brev(
             kan findes i mappen bagefter.
     """
 
-    mappe = _mappe_for_cpr(cpr)
+    mappe = _mappe_for_barn(navn, cpr)
 
     sharepoint = Sharepoint(**config.SHAREPOINT_KWARGS)
 
