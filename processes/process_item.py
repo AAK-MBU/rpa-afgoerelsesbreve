@@ -647,7 +647,12 @@ def process_item(item_data: dict, item_reference: str):
             # esdh_noegle. Krævede vi den stadig, ville brevet på netop de
             # sager fejle — altså dem, perioden handler om. Mappen findes på
             # barnets CPR i stedet.
+            # barnets_fulde_navn er Elev.adresseringsnavn (se
+            # view_Letter_BevillingData) — det SAMME felt frontenden bygger
+            # linket af. Mappenavnet skal staves ens begge steder, ellers
+            # peger linket et andet sted hen end brevet ligger.
             sharepoint_journalisering.journaliser_brev(
+                navn=item_data.get("barnets_fulde_navn"),
                 cpr=item_data.get("barnets_cpr"),
                 file_name=file_name,
                 file_bytes=file_bytes,
