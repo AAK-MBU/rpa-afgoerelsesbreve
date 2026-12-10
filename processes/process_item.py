@@ -156,8 +156,38 @@ def process_item(item_data: dict, item_reference: str):
     #
     # dict.fromkeys keeps the first occurrence, and the rækker are already
     # sorted by date, so the order the snippets appear in does not change.
+    #
+    # THE KEYS ARE SPELLED THE WAY normalize_key LEAVES THEM — note that there
+    # is no underscore in "koerselstypetillaeg". That is not a typo.
+    #
+    # The engine looks an override up by the block's mapping from the sheet,
+    # run through normalize_key, which strips spaces AND underscores:
+    #
+    #     blok 6.2, mapping "Kørselstype tillæg" -> "koerselstypetillaeg"
+    #
+    # so an override stored under "koerselstype_tillaeg" was never found, and
+    # block 6.2 — the paragraph explaining what a co-driver, fast forsæde,
+    # egen ledsager or fast sæde actually is — rendered as nothing at all, in
+    # every letter carrying a tillæg.
+    #
+    # It went unnoticed because the other two overrides are single words:
+    # "koerselstype" and "hjaelpemidler" come through normalize_key unchanged
+    # and so matched by coincidence. 6.2 is the only two-word mapping of the
+    # three, and the only one that broke.
+    #
+    # It also looked half-right from the outside: the tillæg still appears in
+    # the kørselsrække line under block 3.1, which reads koerselstype_tillaeg
+    # straight off the række in block_handlers and never goes near an
+    # override. The family saw the word, just never the explanation of it.
+    #
+    # Fixed here rather than in the engine ON PURPOSE. The real fix is for
+    # api-skabelonmotor to normalize its override keys too, and that should be
+    # raised with whoever owns it — but helpers/mock_skabelonmotor.py is a
+    # stand-in that gets deleted the day that API goes live. Patching only the
+    # mock would bring the bug straight back at the switchover. A key spelled
+    # the way the engine searches works against both.
     custom_key_overrides["koerselstype"] = list(dict.fromkeys(koerselstype_keys))
-    custom_key_overrides["koerselstype_tillaeg"] = list(dict.fromkeys(koerselstype_tillaeg))
+    custom_key_overrides["koerselstypetillaeg"] = list(dict.fromkeys(koerselstype_tillaeg))
 
     # Used by normal placeholder replacement: {koerselstype}
     unique_koerselstype_labels = list(dict.fromkeys(koerselstype_labels))
